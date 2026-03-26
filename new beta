@@ -1,0 +1,266 @@
+--// MM2 NkaankAonkey - V118 (MONITOR STYLE RESTORE) + GHOST KILLASIE + AUTO-CLEAN ESP
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+--// CONFIG
+local CFG = {
+	Mrd = Color3.fromRGB(255, 30, 60),
+	Shr = Color3.fromRGB(30, 160, 255),
+	Inn = Color3.fromRGB(40, 255, 140),
+	Acc = Color3.fromRGB(180, 140, 255),
+	Bg = Color3.fromRGB(35, 25, 55),
+	GunCol = Color3.fromRGB(0, 255, 255),
+	Green = Color3.fromRGB(0, 255, 150),
+	White = Color3.new(1,1,1),
+	Neon = Color3.fromRGB(0, 255, 255)
+}
+
+--// STATE
+local ESP_ON = false
+local GHOST_ON = false
+local KILLASIE_ON = false
+local MENU_OPEN = true
+local Tracers = {}
+
+-- Void Helper for Killasie
+local function setVoid(char, bool)
+	for _, v in pairs(char:GetDescendants()) do
+		if v:IsA("BasePart") or v:IsA("Decal") then
+			v.Transparency = bool and 1 or 0
+			v.CanCollide = false
+		elseif v:IsA("Accessory") or v:IsA("Tool") then
+			for _, p in pairs(v:GetDescendants()) do
+				if p:IsA("BasePart") then p.Transparency = bool and 1 or 0 end
+			end
+		elseif v:IsA("BillboardGui") then
+			v.Enabled = not bool
+		end
+	end
+end
+
+--================ ESP ENGINE (AUTO-CLEANUP) =================--
+local function createTracer()
+	local line = Drawing.new("Line")
+	line.Thickness = 1.5; line.Transparency = 1; line.Visible = false; return line
+end
+
+local function clearAllESP()
+	for p, line in pairs(Tracers) do 
+		line.Visible = false
+		line:Remove()
+		Tracers[p] = nil 
+	end
+	for _, v in pairs(game:GetDescendants()) do
+		if v.Name == "NkaankHL" or v.Name == "GunHL" then v:Destroy() end
+	end
+end
+
+-- Удаление при выходе игрока
+Players.PlayerRemoving:Connect(function(p)
+	if Tracers[p] then
+		Tracers[p].Visible = false
+		Tracers[p]:Remove()
+		Tracers[p] = nil
+	end
+end)
+
+--================ GHOST ENGINES =================--
+local ghostModel, bv, origCF, hiddenPos = nil, nil, nil, nil
+
+local function toggleGhost(s)
+	local char = player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+	if s then
+		origCF = char.HumanoidRootPart.CFrame
+		char.Archivable = true
+		ghostModel = char:Clone(); char.Archivable = false; ghostModel.Parent = workspace
+		for _, v in pairs(ghostModel:GetDescendants()) do 
+			if v:IsA("BasePart") then v.CanCollide = false; v.Transparency = 0.5; v.Color = CFG.Acc; v.Material = "Neon" end 
+		end
+		bv = Instance.new("BodyVelocity", char.HumanoidRootPart)
+		bv.Velocity = Vector3.zero; bv.MaxForce = Vector3.one * math.huge
+		RunService:BindToRenderStep("GhostCam", 200, function() camera.CameraSubject = ghostModel:FindFirstChildOfClass("Humanoid") end)
+	else
+		RunService:UnbindFromRenderStep("GhostCam")
+		if ghostModel then char.HumanoidRootPart.CFrame = ghostModel.HumanoidRootPart.CFrame; ghostModel:Destroy(); ghostModel = nil end
+		if bv then bv:Destroy() end; camera.CameraSubject = char:FindFirstChildOfClass("Humanoid")
+	end
+end
+
+local function toggleKillasie(s)
+	local char = player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+	if s then
+		hiddenPos = char.HumanoidRootPart.CFrame
+		char.Archivable = true
+		ghostModel = char:Clone(); char.Archivable = false
+		ghostModel.Name = "KillasiePhantom"; ghostModel.Parent = workspace
+		for _, v in pairs(ghostModel:GetDescendants()) do 
+			if v:IsA("BasePart") then v.CanCollide = false; v.Transparency = 0.5; v.Color = CFG.Neon; v.Material = "Neon" end 
+		end
+		bv = Instance.new("BodyVelocity", char.HumanoidRootPart)
+		bv.Velocity = Vector3.zero; bv.MaxForce = Vector3.one * math.huge
+		setVoid(char, true)
+		camera.CameraSubject = ghostModel:FindFirstChildOfClass("Humanoid")
+	else
+		if ghostModel then ghostModel:Destroy(); ghostModel = nil end
+		if bv then bv:Destroy() end
+		setVoid(char, false)
+		char.HumanoidRootPart.CFrame = hiddenPos
+		camera.CameraSubject = char:FindFirstChildOfClass("Humanoid")
+	end
+end
+
+--================ UPDATE LOOP =================--
+RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") or not ghostModel then return end
+	
+	local hrp = char.HumanoidRootPart
+	local ghrp = ghostModel:FindFirstChild("HumanoidRootPart")
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local ghum = ghostModel:FindFirstChildOfClass("Humanoid")
+
+	if GHOST_ON and not KILLASIE_ON then
+		if ghum and hum then ghum:Move(hum.MoveDirection, false); ghum.Jump = hum.Jump end
+		for _, v in pairs(workspace:GetDescendants()) do 
+			if (v.Name == "Coin" or v.Name == "GunDrop") and v:IsA("BasePart") then
+				if (ghrp.Position - v.Position).Magnitude < 8 then 
+					hrp.CFrame = v.CFrame; task.wait(0.01); hrp.CFrame = origCF 
+				end
+			end 
+		end
+	elseif KILLASIE_ON then
+		if ghum and hum then
+			camera.CameraSubject = ghum
+			ghum:Move(hum.MoveDirection, false); ghum.Jump = hum.Jump
+			local isClicking = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+			local hasWeapon = char:FindFirstChild("Knife") or char:FindFirstChild("Gun")
+			if isClicking and hasWeapon then
+				hrp.CFrame = ghrp.CFrame
+				setVoid(char, true)
+			else
+				hrp.CFrame = hiddenPos
+			end
+			setVoid(char, true)
+			hrp.Velocity = Vector3.zero
+		end
+	end
+end)
+
+--================ RENDER ESP (WITH AUTO-REFRESH) =================--
+RunService.RenderStepped:Connect(function()
+	if not ESP_ON then 
+		for _, t in pairs(Tracers) do t.Visible = false end
+		return 
+	end
+
+	-- Очистка трейсеров для игроков, которые не прошли проверку
+	for p, line in pairs(Tracers) do
+		local char = p.Character
+		if not p.Parent or not char or not char:FindFirstChild("HumanoidRootPart") or not char:FindFirstChildOfClass("Humanoid") or char.Humanoid.Health <= 0 then
+			line.Visible = false
+		end
+	end
+
+	for _, p in pairs(Players:GetPlayers()) do
+		if p == player then continue end
+		local char = p.Character
+		-- Проверка: Игрок жив и имеет RootPart
+		if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChildOfClass("Humanoid") and char.Humanoid.Health > 0 then
+			if not Tracers[p] then Tracers[p] = createTracer() end
+			
+			local pos, onScreen = camera:WorldToViewportPoint(char.HumanoidRootPart.Position)
+			local isM = char:FindFirstChild("Knife") or p.Backpack:FindFirstChild("Knife")
+			local isS = char:FindFirstChild("Gun") or p.Backpack:FindFirstChild("Gun")
+			local col = isM and CFG.Mrd or (isS and CFG.Shr or CFG.Inn)
+			
+			if onScreen then
+				Tracers[p].Color = col
+				Tracers[p].From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
+				Tracers[p].To = Vector2.new(pos.X, pos.Y)
+				Tracers[p].Visible = true
+			else 
+				Tracers[p].Visible = false 
+			end
+
+			local hl = char:FindFirstChild("NkaankHL") or Instance.new("Highlight", char)
+			hl.Name = "NkaankHL"; hl.FillColor = col; hl.OutlineColor = CFG.White; hl.FillTransparency = 0.4; hl.Enabled = true
+		else
+			-- Если игрок мертв или отсутствует - убираем визуализацию
+			if Tracers[p] then Tracers[p].Visible = false end
+			if char and char:FindFirstChild("NkaankHL") then char.NkaankHL:Destroy() end
+		end
+	end
+	
+	local gun = workspace:FindFirstChild("GunDrop")
+	if gun and gun:IsA("BasePart") then
+		local hl = gun:FindFirstChild("GunHL") or Instance.new("Highlight", gun)
+		hl.Name = "GunHL"; hl.FillColor = CFG.GunCol; hl.FillTransparency = 0.3; hl.Enabled = true
+	end
+end)
+
+--================ UI SETUP (БЕЗ ИЗМЕНЕНИЙ) =================--
+local gui = Instance.new("ScreenGui", game.CoreGui); gui.IgnoreGuiInset = true
+
+local hZ = Instance.new("Frame", gui); hZ.Size = UDim2.new(0, 200, 0, 200); hZ.Position = UDim2.new(0.02, 0, 0.4, 0); hZ.Visible = false; hZ.BackgroundTransparency = 1
+local monitor = Instance.new("Frame", hZ); monitor.Size = UDim2.new(0, 160, 0, 80); monitor.Position = UDim2.new(0.5, -80, 0, -90); monitor.BackgroundColor3 = Color3.new(0,0,0); monitor.BackgroundTransparency = 0.5; Instance.new("UICorner", monitor)
+local mLines = Instance.new("TextLabel", monitor); mLines.Size = UDim2.new(0.9,0,0.9,0); mLines.Position = UDim2.new(0.05,0,0.05,0); mLines.TextColor3 = CFG.Green; mLines.Font = "Code"; mLines.TextSize = 8; mLines.TextXAlignment = "Left"; mLines.BackgroundTransparency = 1; mLines.Text = ""
+local hBody = Instance.new("TextLabel", hZ); hBody.Size = UDim2.new(1,0,1,0); hBody.TextColor3 = CFG.Green; hBody.BackgroundTransparency = 1; hBody.Font = "Code"; hBody.TextSize = 11; hBody.Text = "   .---.\n  /     \\\n | o   o |\n  \\  -  /\n   '---'\n    /|\\\n   / | \\\n    / \\"
+
+local notice = Instance.new("Frame", gui); notice.Size = UDim2.new(0, 300, 0, 70); notice.Position = UDim2.new(0.5, -150, 0, -100); notice.BackgroundColor3 = Color3.fromRGB(20,20,20); notice.BackgroundTransparency = 0.15; Instance.new("UICorner", notice).CornerRadius = UDim.new(0, 18)
+local nTitle = Instance.new("TextLabel", notice); nTitle.Text = "MM2 NkaankAonkey"; nTitle.Position = UDim2.new(0, 20, 0, 0); nTitle.Size = UDim2.new(0, 150, 1, 0); nTitle.TextColor3 = CFG.White; nTitle.Font = "GothamBold"; nTitle.TextSize = 14; nTitle.TextXAlignment = "Left"; nTitle.BackgroundTransparency = 1
+local lBtn = Instance.new("TextButton", notice); lBtn.Size = UDim2.new(0, 80, 0, 35); lBtn.Position = UDim2.new(1, -100, 0.5, -17); lBtn.Text = "Load"; lBtn.BackgroundColor3 = CFG.Acc; lBtn.TextColor3 = CFG.White; lBtn.Font = "GothamBold"; Instance.new("UICorner", lBtn).CornerRadius = UDim.new(0, 12)
+
+local main = Instance.new("Frame", gui); main.Size = UDim2.new(0, 230, 0, 280); main.Position = UDim2.new(0.5, -115, 0, -350); main.BackgroundColor3 = CFG.Bg; main.BackgroundTransparency = 0.15; main.Visible = false; main.ClipsDescendants = true; Instance.new("UICorner", main).CornerRadius = UDim.new(0, 20)
+local head = Instance.new("Frame", main); head.Size = UDim2.new(1, 0, 0, 45); head.BackgroundColor3 = CFG.Acc; head.BackgroundTransparency = 0.3; Instance.new("UICorner", head).CornerRadius = UDim.new(0, 20)
+local title = Instance.new("TextLabel", head); title.Size = UDim2.new(1, 0, 1, 0); title.Position = UDim2.new(0, 15, 0, 0); title.Text = "MM2 NkaankAonkey"; title.TextColor3 = CFG.White; title.Font = "GothamBold"; title.TextSize = 13; title.TextXAlignment = "Left"; title.BackgroundTransparency = 1
+local minBtn = Instance.new("TextButton", head); minBtn.Size = UDim2.new(0, 30, 0, 30); minBtn.Position = UDim2.new(1, -40, 0, 7); minBtn.Text = "−"; minBtn.BackgroundColor3 = CFG.White; minBtn.BackgroundTransparency = 0.85; Instance.new("UICorner", minBtn)
+local cont = Instance.new("Frame", main); cont.Size = UDim2.new(1, 0, 1, -50); cont.Position = UDim2.new(0, 0, 0, 50); cont.BackgroundTransparency = 1
+
+task.delay(0.5, function() notice:TweenPosition(UDim2.new(0.5, -150, 0, 60), "Out", "Elastic", 1.2, true) end)
+
+lBtn.MouseButton1Click:Connect(function()
+	notice:TweenPosition(UDim2.new(0.5, -150, 0, -100), "In", "Back", 0.5); task.wait(0.6); hZ.Visible = true
+	task.spawn(function()
+		local logs = {"> style_monitor_restore", "> visuals_online", "> nkaank_active"}
+		for _, l in ipairs(logs) do mLines.Text = mLines.Text..l.."\n"; task.wait(0.8) end
+	end)
+	task.wait(3); hZ.Visible = false; main.Visible = true; main:TweenPosition(UDim2.new(0.5, -115, 0.4, 0), "Out", "Quart", 0.8, true)
+end)
+
+local function createMenuBtn(txt, y, action)
+	local b = Instance.new("TextButton", cont); b.Size = UDim2.new(1, -30, 0, 50); b.Position = UDim2.new(0, 15, 0, y); b.BackgroundColor3 = Color3.new(1,1,1); b.BackgroundTransparency = 0.92; b.Text = txt; b.TextColor3 = CFG.White; b.Font = "GothamMedium"; b.TextSize = 11; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 12)
+	b.MouseButton1Click:Connect(function() action(b) end)
+	return b
+end
+
+createMenuBtn("⭐ ESP & TRACERS: OFF", 15, function(b) ESP_ON = not ESP_ON; b.Text = "⭐ ESP & TRACERS: "..(ESP_ON and "ON" or "OFF") if not ESP_ON then clearAllESP() end end)
+createMenuBtn("👻 GHOST PHANTOM: OFF", 75, function(b) 
+	if KILLASIE_ON then return end
+	GHOST_ON = not GHOST_ON; toggleGhost(GHOST_ON); b.Text = "👻 GHOST PHANTOM: "..(GHOST_ON and "ON" or "OFF") 
+end)
+createMenuBtn("💀 GHOST KILLASIE: OFF", 135, function(b)
+	if GHOST_ON then return end
+	KILLASIE_ON = not KILLASIE_ON; toggleKillasie(KILLASIE_ON); 
+	b.Text = "💀 GHOST KILLASIE: "..(KILLASIE_ON and "ON" or "OFF")
+	b.TextColor3 = KILLASIE_ON and CFG.Neon or CFG.White
+end)
+
+minBtn.MouseButton1Click:Connect(function() 
+	MENU_OPEN = not MENU_OPEN; minBtn.Text = MENU_OPEN and "−" or "+"
+	main:TweenSize(MENU_OPEN and UDim2.new(0, 230, 0, 280) or UDim2.new(0, 230, 0, 45), "Out", "Quart", 0.3, true)
+	task.wait(0.1); cont.Visible = MENU_OPEN 
+end)
+
+-- DRAG
+local dragging, dStart, sPos
+head.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true; dStart = i.Position; sPos = main.Position end end)
+UIS.InputChanged:Connect(function(i) if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+local delta = i.Position - dStart; main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + delta.X, sPos.Y.Scale, sPos.Y.Offset + delta.Y) end end)
+UIS.InputEnded:Connect(function() dragging = false end)
